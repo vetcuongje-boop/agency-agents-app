@@ -278,3 +278,18 @@ Lưu ý đã xử lý trong code cho mobile build: plugin updater/
 window-state được gate `cfg(not(target_os = "ios"))` cả ở Cargo.toml
 (deps), `lib.rs` (đăng ký) lẫn backend (stub báo lỗi rõ ràng thay vì
 thiếu command); capabilities bị cắt permission desktop-only trong CI.
+
+### Máy build thay thế ngoài GitHub: Codemagic
+
+Khi cả 4 pool macOS chuẩn của GitHub (latest/arm64-15, 15-intel, 26, 14)
+đều bị hủy vì hết runner, `codemagic.yaml` ở root repo là cấu hình
+tương đương cho **Codemagic** (Mac mini M2 cloud, có gói free):
+
+1. Đăng nhập https://codemagic.io bằng GitHub.
+2. **Add application** → chọn repo này → nhánh
+   `arena/f210d9db-agency-agents-app` → Codemagic tự đọc
+   `codemagic.yaml`.
+3. **Start build** → tải file `.deb`/`.ipa` ở artifacts của build.
+
+Các bước build/sign/đóng gói trong `codemagic.yaml` giống hệt workflow
+GitHub Actions, chỉ khác máy chạy.

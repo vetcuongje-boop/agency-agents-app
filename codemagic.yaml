@@ -1,0 +1,101 @@
+# Codemagic build — alternative macOS machine when GitHub Actions'
+# hosted macOS runners are capacity-starved (all standard pools were
+# tried 2026-12-25 and cancelled unacquired).
+#
+# One-time setup (browser only, no local Mac):
+#   1. Sign in at https://codemagic.io with GitHub
+#   2. "Add application" -> pick vetcuongje-boop/agency-agents-app
+#      -> branch arena/f210d9db-agency-agents-app
+#      -> Codemagic reads this file automatically
+#   3. Start build; download the .deb/.ipa from the build artifacts
+#
+# Produces the same artifacts as .github/workflows/ios-build.yml:
+# rootless Dopamine .deb + ad-hoc .ipa (see docs/IOS_PORT_ASSESSMENT.md).
+
+workflows:
+  ios-dopamine-build:
+    name: iOS build (.deb + .ipa)
+    max_build_duration: 90
+    instance_type: mac_mini_m2
+    environment:
+      vars:
+        CI: "true"
+        TAURI_CONFIG: '{"app":{"macOSPrivateApi":false}}'
+      node: "22"
+      xcode: "latest"
+    scripts:
+      - name: Install Rust + iOS target
+        script: |
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+          fi
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup target add aarch64-apple-ios
+
+      - name: Install frontend dependencies
+        script: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          npm ci
+
+      - name: Initialise Tauri iOS project and strip desktop capabilities
+        script: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          node_modules/.bin/tauri ios init --ci
+          python3 - <<'PY'
+          import json, pathlib
+          drop = {"updater:default", "window-state:default", "core:window:allow-start-dragging"}
+          for f in sorted(pathlib.Path("src-tauri/capabilities").glob("*.json")):
+              d = json.loads(f.read_text())
+              d["permissions"] = [p for p in d.get("permissions", []) if p not in drop]
+              f.write_text(json.dumps(d, indent=2) + "\n")
+              print(f, "->", d["permissions"])
+          PY
+
+      - name: Build iOS app (unsigned)
+        script: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          set -x
+          if ! node_modules/.bin/tauri ios build --target aarch64 --no-sign --ci; then
+            echo "tauri ios build failed; falling back to xcodebuild"
+            PROJ=$(find src-tauri/gen/apple -maxdepth 1 -name "*.xcodeproj" | head -n 1)
+            SCHEME=$(xcodebuild -project "$PROJ" -list -json | python3 -c "import json,sys; print(json.load(sys.stdin)['project']['schemes'][0])")
+            xcodebuild -project "$PROJ" -scheme "$SCHEME" -sdk iphoneos \
+              -configuration release -derivedDataPath "$PWD/ios-derived" \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          fi
+          APP=$(find src-tauri/gen/apple ios-derived -name "*.app" -type d 2>/dev/null | grep -v ".xcodeproj" | head -n 1 || true)
+          echo "built app: $APP"
+          test -n "$APP"
+          echo "$APP" > /tmp/app_path.txt
+
+      - name: Ad-hoc sign with jailbreak entitlements
+        script: |
+          set -x
+          APP_PATH=$(cat /tmp/app_path.txt)
+          BIN=$(python3 -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1],"rb"))["CFBundleExecutable"])' "$APP_PATH/Info.plist")
+          find "$APP_PATH" -type f -perm -111 ! -name "$BIN" -exec codesign --force --sign - --timestamp=none {} + || true
+          find "$APP_PATH" -name "*.dylib" -exec codesign --force --sign - --timestamp=none {} + || true
+          codesign --force --sign - --timestamp=none \
+            --entitlements tools/ios/AgencyAgents.entitlements.plist \
+            "$APP_PATH/$BIN"
+          codesign --force --sign - --timestamp=none \
+            --entitlements tools/ios/AgencyAgents.entitlements.plist \
+            "$APP_PATH"
+
+      - name: Package .deb (Dopamine rootless) and .ipa
+        script: |
+          set -x
+          APP_PATH=$(cat /tmp/app_path.txt)
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          VERSION="${BASE_VERSION}~ios${CM_BUILD_NUMBER:-1}"
+          mkdir -p dist-ios/Payload
+          python3 tools/ios/package_deb.py \
+            --app "$APP_PATH" \
+            --output "dist-ios/AgencyAgents_${VERSION}_iphoneos-arm64.deb" \
+            --version "$VERSION"
+          cp -R "$APP_PATH" dist-ios/Payload/
+          (cd dist-ios && zip -qry "AgencyAgents_${VERSION}.ipa" Payload)
+          ls -la dist-ios
+    artifacts:
+      - dist-ios/*.deb
+      - dist-ios/*.ipa

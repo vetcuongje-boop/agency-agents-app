@@ -35,12 +35,13 @@ concurrency:
 
 jobs:
   build-ios:
-    # Runner pool rotation (2026-12-25): macos-latest (arm64/15) and
-    # macos-15-intel were both cancelled unacquired due to hosted
-    # macOS capacity. macos-26 is a separate, newer arm64 pool.
-    # Host arch does not matter — Rust cross-compiles to
+    # Runner pool rotation (2026-12-25): macos-latest, macos-15-intel
+    # and macos-26 were all cancelled unacquired (hosted macOS
+    # capacity). Trying the last standard pool, macos-14; if GitHub
+    # macOS stays starved, codemagic.yaml is the drop-in alternative
+    # machine. Host arch does not matter — Rust cross-compiles to
     # aarch64-apple-ios either way.
-    runs-on: macos-26
+    runs-on: macos-14
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
