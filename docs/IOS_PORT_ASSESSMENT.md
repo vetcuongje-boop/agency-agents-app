@@ -330,3 +330,20 @@ Nếu trang `127.0.0.1:4787` không mở sau khi cài: gõ đủ
 `http://127.0.0.1:4787/` (thiếu `:4787` Safari sẽ báo không hiển thị
 URL), khởi động lại máy + jailbreak lại bằng Dopamine (không chỉ
 respring) để launchd nạp daemon, và xem `/tmp/agency-agents.err.log`.
+
+**0.3.5 — roothide-native + icon màn hình chính:** Sileo trên Dopamine
+roothide từ chối gói `iphoneos-arm64` kiểu rootless (hiện "Not Updated …
+Convert") vì nó chỉ nhận gói native: `Architecture: iphoneos-arm64e` với
+layout rootful-style (`usr/…`, `Library/…`, không tiền tố `/var/jb`) để
+dpkg của roothide chuyển vào jbroot ngẫu nhiên. Từ 0.3.5,
+`package_python_deb.py --arch iphoneos-arm64e` đóng gói đúng chuẩn này
+(mặc định; `--arch iphoneos-arm64` vẫn cho bản rootless cũ). Postinst tự
+dò jbroot thật trên máy (lệnh `jbroot` của libroothide → symlink
+`/var/jb` → `/var/jb`) rồi điền vào plist daemon mẫu (`@JBROOT@`), tạo
+WebClip "Agency Agents" tại `/var/mobile/Library/WebClips/…` (icon
+`landing/apple-touch-icon.png`, mở toàn màn hình
+`http://127.0.0.1:4787/`) và respring để icon hiện ngay; prerm gỡ cả
+daemon lẫn WebClip. Wrapper daemon cũng được nâng lên tự suy ra thư mục
+gốc từ vị trí của chính nó (`$0` → `usr/share/agency-agents`) trước khi
+dò theo PATH/`jbroot`, nên không phụ thuộc một tiền tố cứng nào. Nâng
+cấp từ bản arm64 cũ: gỡ bản cũ trước rồi cài bản `-arm64e.deb`.

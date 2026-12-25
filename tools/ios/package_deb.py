@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Package a signed Tauri iOS `.app` into a rootless Dopamine `.deb`.
+"""Package a signed Tauri iOS `.app` into a Dopamine `.deb`.
 
     python3 tools/ios/package_deb.py \
         --app src-tauri/gen/apple/build/.../AgencyAgents.app \
-        --output dist-ios/AgencyAgents.deb --version 0.3.3
+        --output dist-ios/AgencyAgents.deb --version 0.3.3 \
+        --arch iphoneos-arm64e
 
-Layout produced (rootless; dopamine-roothide's patcher converts
-/var/jb-prefixed rootless packages to its randomized bootstrap):
+Layouts, selected by architecture:
 
-    DEBIAN/control          com.zerologic.agency-agents-app, iphoneos-arm64
-    DEBIAN/postinst         uicache refresh
-    var/jb/Applications/<App>.app/...
+- ``iphoneos-arm64e`` — roothide-native: rootful-style paths
+  (``Applications/<App>.app/...``, no ``/var/jb`` prefix) that the
+  roothide package manager redirects into the randomized jbroot.
+  This is what roothide Sileo accepts directly; an `iphoneos-arm64`
+  package is rejected as "Not Updated".
+- ``iphoneos-arm64`` — rootless: everything under ``var/jb/``.
 
 No dpkg required: the .deb `ar` archive is written directly (stdlib
 only), so this runs identically on macOS CI runners and Linux.
@@ -83,14 +86,19 @@ def ar_member(name, data):
     return out
 
 
-def collect_app_entries(app: Path, app_name: str):
-    base = f"var/jb/Applications/{app_name}.app"
-    entries = [
-        ("var", None, 0o755),
-        ("var/jb", None, 0o755),
-        ("var/jb/Applications", None, 0o755),
-        (base, None, 0o755),
-    ]
+def prefix_for_arch(arch):
+    """Install-tree prefix inside the deb for a package architecture."""
+    if arch == "iphoneos-arm64e":
+        return ""  # roothide: rootful-style layout, redirected at install
+    return "var/jb/"  # rootless
+
+
+def collect_app_entries(app: Path, app_name: str, prefix="var/jb/"):
+    base = f"{prefix}Applications/{app_name}.app"
+    # Explicit parent dir entries (var/jb/Applications/, or Applications/).
+    parts = base.split("/")[:-1]
+    entries = [("/".join(parts[:i]), None, 0o755) for i in range(1, len(parts) + 1)]
+    entries.append((base, None, 0o755))
     for path in sorted(app.rglob("*")):
         rel = path.relative_to(app).as_posix()
         arc = f"{base}/{rel}"
@@ -111,7 +119,10 @@ def main():
     ap.add_argument("--output", required=True, help="Output .deb path")
     ap.add_argument("--version", required=True, help="Debian version string")
     ap.add_argument("--package", default="com.zerologic.agency-agents-app")
-    ap.add_argument("--arch", default="iphoneos-arm64")
+    ap.add_argument("--arch", default="iphoneos-arm64e",
+                    choices=("iphoneos-arm64e", "iphoneos-arm64"),
+                    help="iphoneos-arm64e = roothide-native layout; "
+                         "iphoneos-arm64 = rootless (/var/jb) layout")
     args = ap.parse_args()
 
     app = Path(args.app)
@@ -126,7 +137,8 @@ def main():
     app_bundle = app.name  # e.g. "Agency Agents.app"
 
     # App bundle itself (top dir entry) — collect_app_entries adds it.
-    data_entries = collect_app_entries(app, app_bundle[: -len(".app")])
+    data_entries = collect_app_entries(app, app_bundle[: -len(".app")],
+                                       prefix_for_arch(args.arch))
 
     control = f"""Package: {args.package}
 Name: {display}

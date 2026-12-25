@@ -36,7 +36,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "0.3.4"
+VERSION = "0.3.5"
 MAX_STEPS = 8
 MAX_READ_BYTES = 64 * 1024
 MAX_CMD_OUTPUT_CHARS = 32 * 1024
