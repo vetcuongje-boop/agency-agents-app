@@ -35,7 +35,11 @@ concurrency:
 
 jobs:
   build-ios:
-    runs-on: macos-latest
+    # Intel image: separate (usually less congested) runner pool from
+    # the arm64 macOS images, whose free-tier queue was repeatedly
+    # cancelled unacquired. Host arch does not matter — Rust
+    # cross-compiles to aarch64-apple-ios either way.
+    runs-on: macos-15-intel
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
