@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12141a">
+<title>Agency Agents — trên máy</title>
+<style>
+  :root {
+    --bg: #12141a; --card: #1a1d26; --card2: #222635; --border: #2e3346;
+    --text: #e8eaf0; --muted: #9aa3b8; --accent: #6d6ff2; --accent2: #d97757;
+    --ok: #3fb68b; --bad: #e5534b; --radius: 14px;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  header.top {
+    position: sticky; top: 0; z-index: 10; background: var(--bg);
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: baseline; gap: 8px; }
+  .brand h1 { font-size: 19px; margin: 0; }
+  .brand .sub { color: var(--muted); font-size: 12px; }
+  .devline { color: var(--muted); font-size: 12px; margin-top: 4px; word-break: break-all; }
+  .devline b { color: var(--ok); } .devline .off { color: var(--bad); }
+  nav.tabs { display: flex; gap: 8px; margin-top: 10px; }
+  nav.tabs button {
+    flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--card); color: var(--text); font-size: 15px; font-weight: 600; cursor: pointer;
+  }
+  nav.tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  main { padding: 14px 16px calc(20px + var(--safe-b)); max-width: 860px; margin: 0 auto; }
+  .hidden { display: none !important; }
+  .controls { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+  .controls .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  label.field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 150px; }
+  label.field span { font-size: 12px; color: var(--muted); }
+  input, select, textarea {
+    width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--card); color: var(--text); padding: 8px 10px; font-size: 16px;
+  }
+  textarea { min-height: 64px; resize: vertical; }
+  button.btn {
+    min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--card2); color: var(--text); font-size: 15px; font-weight: 600; cursor: pointer;
+  }
+  button.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.btn:disabled { opacity: .45; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 12px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .card .name { font-weight: 700; font-size: 16px; }
+  .card .cat { align-self: flex-start; font-size: 11px; color: var(--accent2);
+    border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; }
+  .card .desc { color: var(--muted); font-size: 13px; line-height: 1.45;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; flex: 1; }
+  .card .actions { display: flex; gap: 8px; }
+  .card .actions button { flex: 1; }
+  .bubble { max-width: 92%; border-radius: var(--radius); padding: 10px 12px;
+    background: var(--card2); margin-bottom: 10px; }
+  .bubble.user { margin-left: auto; background: #2b2f4d; }
+  .bubble p { margin: 0; white-space: pre-wrap; word-break: break-word; font-size: 15px; line-height: 1.5; }
+  .trace { margin: 4px 0 14px; }
+  .trace h3 { font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+  details.step { background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; }
+  details.step summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height: 32px; }
+  details.step pre { white-space: pre-wrap; word-break: break-word; font-size: 12px;
+    color: var(--muted); overflow-x: auto; }
+  .composer { display: flex; gap: 8px; align-items: flex-end; margin-top: 10px; }
+  .composer textarea { flex: 1; }
+  .empty { color: var(--muted); font-size: 14px; line-height: 1.6; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 50;
+    display: flex; align-items: flex-end; }
+  .modal { background: var(--card); width: 100%; max-height: 92vh; overflow-y: auto;
+    border-radius: 18px 18px 0 0; padding: 16px 16px calc(16px + var(--safe-b)); }
+  .modal h2 { margin: 0 0 4px; font-size: 19px; }
+  .modal .vibe { color: var(--accent2); font-size: 13px; margin-bottom: 8px; }
+  .modal pre.body, .modal pre.render { white-space: pre-wrap; word-break: break-word;
+    font-size: 13px; line-height: 1.55; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px; }
+  .modal .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .modal .actions button { flex: 1; }
+  #toast { position: fixed; left: 12px; right: 12px; bottom: calc(12px + var(--safe-b)); z-index: 90;
+    background: #3a1d1d; border: 1px solid var(--bad); color: #fff; border-radius: 12px;
+    padding: 12px; font-size: 14px; white-space: pre-wrap; word-break: break-word; }
+  #toast.ok { background: #173324; border-color: var(--ok); }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><h1>🤖 Agency Agents</h1><span class="sub">bản chạy trên máy</span></div>
+  <div class="devline" id="devline">đang kiểm tra máy…</div>
+  <nav class="tabs">
+    <button id="tab-catalog" class="active">Catalog</button>
+    <button id="tab-agent">Agent</button>
+  </nav>
+</header>
+
+<main>
+  <!-- Catalog -->
+  <section id="view-catalog">
+    <div class="controls">
+      <div class="row">
+        <label class="field"><span>Tìm agent</span><input id="q" type="search" placeholder="tên, mô tả…"></label>
+        <label class="field"><span>Ngành</span><select id="cat"><option value="">Tất cả</option></select></label>
+      </div>
+      <div class="row">
+        <label class="field"><span>Cài vào tool</span><select id="tool"></select></label>
+        <label class="field"><span>Thư mục project (chỉ khi cần)</span><input id="project" placeholder="/var/mobile/my-project"></label>
+      </div>
+    </div>
+    <p class="empty" id="catalog-empty">Đang tải catalog…</p>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <!-- Agent -->
+  <section id="view-agent" class="hidden">
+    <div class="controls">
+      <div class="row">
+        <label class="field"><span>Persona</span><select id="a-persona"></select></label>
+        <label class="field"><span>Provider</span>
+          <select id="a-provider">
+            <option value="openAiCompat">OpenAI-compatible (OpenAI, OpenRouter…)</option>
+            <option value="anthropic">Anthropic (Claude)</option>
+            <option value="localLlama">Trên máy (llama.cpp) — chưa bật</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <label class="field"><span>Model</span><input id="a-model" placeholder="gpt-4o-mini"></label>
+        <label class="field"><span>Base URL</span><input id="a-base" placeholder="https://api.openai.com/v1"></label>
+      </div>
+      <div class="row">
+        <label class="field"><span>API key (lưu trên máy này)</span>
+          <input id="a-key" type="password" autocomplete="off" placeholder="">
+        </label>
+      </div>
+      <div class="row">
+        <button class="btn" id="a-savekey" type="button">💾 Lưu key</button>
+        <button class="btn" id="a-newsession" type="button">➕ Phiên mới</button>
+        <button class="btn" id="a-delete" type="button">🗑 Xoá phiên</button>
+      </div>
+      <div class="row">
+        <label class="field"><span>Phiên đã lưu</span><select id="a-sessions"><option value="">(chưa có)</option></select></label>
+      </div>
+    </div>
+    <div id="messages"><p class="empty">Chọn persona + provider, lưu API key, rồi giao việc cho agent.
+      Agent sẽ tự dùng công cụ (đọc/ghi file, chạy lệnh trên máy) để làm việc trong workspace của phiên.</p></div>
+    <div class="trace hidden" id="trace"><h3>Các bước agent đã làm (lượt vừa rồi)</h3><div id="trace-steps"></div></div>
+    <form class="composer" id="composer">
+      <textarea id="a-text" rows="2" placeholder="Giao việc cho agent… ví dụ: tạo file ghi chú.txt với nội dung …"></textarea>
+      <button class="btn primary" id="a-send" type="submit">Gửi</button>
+    </form>
+  </section>
+</main>
+
+<div class="modal-bg hidden" id="modal-bg">
+  <div class="modal">
+    <h2 id="m-name"></h2>
+    <div class="vibe" id="m-vibe"></div>
+    <p id="m-desc"></p>
+    <pre class="body" id="m-body"></pre>
+    <pre class="render hidden" id="m-render"></pre>
+    <div class="actions">
+      <button class="btn" id="m-preview" type="button">Xem bản render</button>
+      <button class="btn primary" id="m-install" type="button">Cài vào tool đã chọn</button>
+      <button class="btn" id="m-uninstall" type="button">Gỡ cài đặt</button>
+      <button class="btn" id="m-close" type="button">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+let toastTimer = null;
+function toast(msg, ok) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.className = ok ? "ok" : "";
+  t.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add("hidden"), ok ? 3000 : 7000);
+}
+async function api(path, opts) {
+  const r = await fetch(path, { headers: {"Content-Type": "application/json"}, ...opts });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
+  return data;
+}
+const post = (path, body) => api(path, { method: "POST", body: JSON.stringify(body || {}) });
+
+/* ---------- tabs ---------- */
+function show(view) {
+  $("#view-catalog").classList.toggle("hidden", view !== "catalog");
+  $("#view-agent").classList.toggle("hidden", view !== "agent");
+  $("#tab-catalog").classList.toggle("active", view === "catalog");
+  $("#tab-agent").classList.toggle("active", view === "agent");
+}
+$("#tab-catalog").onclick = () => show("catalog");
+$("#tab-agent").onclick = () => show("agent");
+
+/* ---------- device line ---------- */
+async function loadDevice() {
+  try {
+    const d = await api("/api/device");
+    const jb = d.isJailbroken ? `<b>jailbreak: ${esc(d.jailbreakKind)}</b>`
+                                : `<span class="off">chưa jailbreak/sandbox</span>`;
+    const sh = d.shellAvailable ? `<b>shell: có</b>` : `<span class="off">shell: không</span>`;
+    $("#devline").innerHTML = `${jb} · ${sh} · home: ${esc(d.realHome || "?")}`;
+  } catch (e) { $("#devline").textContent = "không kết nối được server: " + e.message; }
+}
+
+/* ---------- catalog ---------- */
+let AGENTS = [], TOOLS = [], detailSlug = null;
+
+async function loadCatalog() {
+  AGENTS = await api("/api/corpus");
+  const cats = await api("/api/categories");
+  const catSel = $("#cat");
+  for (const c of cats) {
+    const o = document.createElement("option");
+    o.value = c.slug; o.textContent = `${c.slug} (${c.count})`;
+    catSel.appendChild(o);
+  }
+  TOOLS = await api("/api/tools");
+  const toolSel = $("#tool");
+  for (const t of TOOLS) {
+    const o = document.createElement("option");
+    o.value = t.id;
+    o.textContent = t.label + (t.supported ? "" : " (chưa hỗ trợ)");
+    o.disabled = !t.supported;
+    toolSel.appendChild(o);
+  }
+  const personaSel = $("#a-persona");
+  for (const a of AGENTS) {
+    const o = document.createElement("option");
+    o.value = a.slug; o.textContent = a.name;
+    personaSel.appendChild(o);
+  }
+  renderGrid();
+}
+
+function renderGrid() {
+  const q = $("#q").value.trim().toLowerCase();
+  const cat = $("#cat").value;
+  const list = AGENTS.filter((a) =>
+    (!cat || a.category === cat) &&
+    (!q || a.name.toLowerCase().includes(q) || (a.description || "").toLowerCase().includes(q)));
+  $("#catalog-empty").textContent = list.length ? "" : "Không có agent nào khớp bộ lọc.";
+  $("#grid").innerHTML = list.map((a) => `
+    <div class="card">
+      <span class="cat">${esc(a.category)}</span>
+      <div class="name">${esc(a.emoji || "")} ${esc(a.name)}</div>
+      <div class="desc">${esc(a.description || "")}</div>
+      <div class="actions">
+        <button class="btn" data-detail="${esc(a.slug)}">Chi tiết</button>
+        <button class="btn primary" data-install="${esc(a.slug)}">Cài đặt</button>
+      </div>
+    </div>`).join("");
+  document.querySelectorAll("[data-detail]").forEach((b) => b.onclick = () => openDetail(b.dataset.detail));
+  document.querySelectorAll("[data-install]").forEach((b) => b.onclick = () => install(b.dataset.install));
+}
+["q", "cat"].forEach((id) => $("#" + id).addEventListener("input", renderGrid));
+
+async function install(slug) {
+  const tool = $("#tool").value;
+  const project = $("#project").value.trim() || null;
+  try {
+    const r = await post("/api/install", { slug, tool, project });
+    toast(`Đã cài ${slug} → ${r.dests.join(", ")}`, true);
+  } catch (e) { toast(e.message); }
+}
+
+async function openDetail(slug) {
+  detailSlug = slug;
+  try {
+    const a = await api("/api/corpus/" + encodeURIComponent(slug));
+    $("#m-name").textContent = (a.emoji ? a.emoji + " " : "") + a.name;
+    $("#m-vibe").textContent = a.vibe || "";
+    $("#m-desc").textContent = a.description || "";
+    $("#m-body").textContent = a.body || "";
+    $("#m-render").classList.add("hidden");
+    $("#modal-bg").classList.remove("hidden");
+  } catch (e) { toast(e.message); }
+}
+$("#m-close").onclick = () => $("#modal-bg").classList.add("hidden");
+$("#modal-bg").addEventListener("click", (e) => { if (e.target.id === "modal-bg") e.currentTarget.classList.add("hidden"); });
+$("#m-preview").onclick = async () => {
+  try {
+    const r = await post("/api/render/preview", { slug: detailSlug, tool: $("#tool").value });
+    const el = $("#m-render");
+    el.textContent = r.rendered;
+    el.classList.remove("hidden");
+  } catch (e) { toast(e.message); }
+};
+$("#m-install").onclick = () => install(detailSlug);
+$("#m-uninstall").onclick = async () => {
+  try {
+    const r = await post("/api/uninstall", { slug: detailSlug, tool: $("#tool").value });
+    toast(`Đã gỡ ${r.removed} bản cài đặt.`, true);
+    $("#modal-bg").classList.add("hidden");
+  } catch (e) { toast(e.message); }
+};
+
+/* ---------- agent ---------- */
+const PROVIDER_DEFAULTS = {
+  openAiCompat: { model: "gpt-4o-mini", base: "https://api.openai.com/v1" },
+  anthropic: { model: "claude-sonnet-4-5", base: "https://api.anthropic.com" },
+  localLlama: { model: "", base: "" },
+};
+let currentSession = null, sending = false;
+
+function providerChanged() {
+  const p = $("#a-provider").value;
+  const d = PROVIDER_DEFAULTS[p];
+  $("#a-model").value = d.model;
+  $("#a-base").value = d.base;
+  localStorage.setItem("aa-provider", p);
+  refreshKeyStatus();
+}
+async function refreshKeyStatus() {
+  try {
+    const r = await api("/api/agent/key?provider=" + encodeURIComponent($("#a-provider").value));
+    $("#a-key").placeholder = r.hasKey ? "(đã lưu key — nhập mới để thay)" : "sk-… / sk-ant-…";
+  } catch { /* ignore */ }
+}
+$("#a-provider").addEventListener("change", providerChanged);
+$("#a-savekey").onclick = async () => {
+  try {
+    await post("/api/agent/key", { provider: $("#a-provider").value, apiKey: $("#a-key").value });
+    $("#a-key").value = "";
+    await refreshKeyStatus();
+    toast("Đã lưu API key trên máy này.", true);
+  } catch (e) { toast(e.message); }
+};
+
+async function loadSessions(selectId) {
+  try {
+    const list = await api("/api/agent/sessions");
+    const sel = $("#a-sessions");
+    sel.innerHTML = list.length ? "" : '<option value="">(chưa có)</option>';
+    for (const s of list) {
+      const o = document.createElement("option");
+      o.value = s.id;
+      o.textContent = `${s.agentName} · ${s.model} · ${s.messageCount} tin`;
+      sel.appendChild(o);
+    }
+    if (selectId) sel.value = selectId;
+  } catch { /* ignore */ }
+}
+async function openSession(id) {
+  if (!id) return;
+  try {
+    currentSession = await api("/api/agent/sessions/" + encodeURIComponent(id));
+    renderMessages();
+  } catch (e) { toast(e.message); }
+}
+$("#a-sessions").addEventListener("change", (e) => openSession(e.target.value));
+
+async function newSession() {
+  try {
+    currentSession = await post("/api/agent/sessions", {
+      slug: $("#a-persona").value,
+      provider: $("#a-provider").value,
+      model: $("#a-model").value.trim(),
+      base_url: $("#a-base").value.trim(),
+    });
+    $("#trace").classList.add("hidden");
+    renderMessages();
+    await loadSessions(currentSession.id);
+    toast("Đã tạo phiên agent.", true);
+  } catch (e) { toast(e.message); }
+}
+$("#a-newsession").onclick = newSession;
+$("#a-delete").onclick = async () => {
+  const id = currentSession && currentSession.id;
+  if (!id) { toast("Chưa chọn phiên nào."); return; }
+  try {
+    await api("/api/agent/sessions/" + encodeURIComponent(id), { method: "DELETE" });
+    currentSession = null;
+    renderMessages();
+    await loadSessions("");
+  } catch (e) { toast(e.message); }
+};
+
+function renderMessages(trace) {
+  const box = $("#messages");
+  const msgs = (currentSession && currentSession.messages) || [];
+  if (!msgs.length) {
+    box.innerHTML = '<p class="empty">Phiên trống — giao việc đầu tiên cho agent ở khung dưới.</p>';
+  } else {
+    box.innerHTML = msgs.map((m) =>
+      `<div class="bubble ${esc(m.role)}"><p>${esc(m.content)}</p></div>`).join("");
+  }
+  const traceBox = $("#trace"), steps = $("#trace-steps");
+  if (trace && trace.length) {
+    steps.innerHTML = trace.map((s) => `
+      <details class="step">
+        <summary>${esc(s.tool)} ${s.ok ? "✓" : "✗"}</summary>
+        <pre>${esc(JSON.stringify(s.arguments, null, 2))}</pre>
+        <pre>${esc(s.result)}</pre>
+      </details>`).join("");
+    traceBox.classList.remove("hidden");
+  } else {
+    traceBox.classList.add("hidden");
+  }
+  window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+}
+
+$("#composer").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = $("#a-text").value.trim();
+  if (!text || sending) return;
+  try {
+    sending = true;
+    $("#a-send").disabled = true;
+    if (!currentSession) await newSession();
+    $("#a-text").value = "";
+    const r = await post(`/api/agent/sessions/${currentSession.id}/send`, { message: text });
+    currentSession = r.session;
+    renderMessages(r.trace);
+    await loadSessions(currentSession.id);
+  } catch (err) {
+    toast(err.message);
+    renderMessages();
+  } finally {
+    sending = false;
+    $("#a-send").disabled = false;
+  }
+});
+
+/* ---------- boot ---------- */
+(async function boot() {
+  const saved = localStorage.getItem("aa-provider");
+  if (saved && PROVIDER_DEFAULTS[saved]) $("#a-provider").value = saved;
+  providerChanged();
+  await loadDevice();
+  try { await loadCatalog(); } catch (e) { $("#catalog-empty").textContent = "Lỗi tải catalog: " + e.message; }
+  await loadSessions("");
+  await refreshKeyStatus();
+})();
+</script>
+</body>
+</html>

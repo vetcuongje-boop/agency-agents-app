@@ -293,3 +293,31 @@ tương đương cho **Codemagic** (Mac mini M2 cloud, có gói free):
 
 Các bước build/sign/đóng gói trong `codemagic.yaml` giống hệt workflow
 GitHub Actions, chỉ khác máy chạy.
+
+---
+
+## Bản no-build (Python) — cài thẳng trên iOS jailbreak, không cần Mac/CI
+
+Ánh xạ cho trường hợp chỉ có iPhone (XSM, Dopamine-roothide, iOS 16.3):
+`tools/ios/python-agent/agency_agents_server.py` là engine port từ bản
+Rust (catalog 282 agent, render đủ 8 format byte-parity, install ledger,
+agent tool-loop chạy lệnh/file ngay trên máy) viết bằng **Python thư
+viện chuẩn**; `web/index.html` là UI tĩnh đi kèm. `tools/ios/package_python_deb.py`
+đóng gói chúng (chỉ sao chép file, không biên dịch) thành `.deb`
+rootless chứa:
+
+- server + web UI + corpus tại `/var/jb/usr/share/agency-agents/`,
+- lệnh `agency-agents` trong `/var/jb/usr/bin/`,
+- LaunchDaemon `com.zerologic.agency-agents` tự chạy server ở
+  `http://127.0.0.1:4787/` mỗi khi khởi động máy (log ở
+  `/tmp/agency-agents.log`).
+
+Cài đặt trên máy: tải file `.deb` từ GitHub Release → mở bằng **Sileo**
+(tự kéo Procursus `python3` theo Depends) → mở Safari vào
+`http://127.0.0.1:4787/` → Chia sẻ → **Thêm vào Màn hình chính** để có
+icon như app. Tự kiểm thử: `python3 tools/ios/python-agent/selftest.py`
+(14 test). Giới hạn so với bản Tauri: UI là web riêng tối giản hơn,
+shell tool chỉ dùng được binary Procursus có sẵn trên máy, inference
+vẫn qua cloud API (local llama.cpp vẫn là Phase 2). Chưa được kiểm
+chứng trên thiết bị thật — điểm cần xác nhận trên XSM: đường dẫn
+`/var/jb/usr/bin/python3` dưới roothide và việc launchd nạp daemon.

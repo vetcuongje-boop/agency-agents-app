@@ -76,3 +76,4 @@ __pycache__/
 # Icon previews — regenerable from the brain-circuit source art.
 docs/icon/preview-*.png
 docs/icon/**/preview-*.png
+dist-ios/
