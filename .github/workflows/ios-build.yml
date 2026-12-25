@@ -35,13 +35,15 @@ concurrency:
 
 jobs:
   build-ios:
-    # Runner pool rotation (2026-12-25): macos-latest, macos-15-intel
-    # and macos-26 were all cancelled unacquired (hosted macOS
-    # capacity). Trying the last standard pool, macos-14; if GitHub
-    # macOS stays starved, codemagic.yaml is the drop-in alternative
-    # machine. Host arch does not matter — Rust cross-compiles to
+    # Runner pools tried 2026-12-25, all unavailable on this account:
+    # macos-latest / macos-15-intel / macos-26 cancelled unacquired
+    # (hosted macOS capacity), macos-14 unsupported (retired),
+    # macos-15-large needs paid larger runners (billing). Default
+    # stays macos-latest for retrying when capacity returns;
+    # codemagic.yaml is the drop-in alternative machine.
+    # Host arch does not matter — Rust cross-compiles to
     # aarch64-apple-ios either way.
-    runs-on: macos-15-large
+    runs-on: macos-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
