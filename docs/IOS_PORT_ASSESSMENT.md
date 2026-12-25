@@ -321,3 +321,12 @@ shell tool chỉ dùng được binary Procursus có sẵn trên máy, inference
 vẫn qua cloud API (local llama.cpp vẫn là Phase 2). Chưa được kiểm
 chứng trên thiết bị thật — điểm cần xác nhận trên XSM: đường dẫn
 `/var/jb/usr/bin/python3` dưới roothide và việc launchd nạp daemon.
+
+**0.3.4:** daemon không còn trỏ thẳng `/var/jb/usr/bin/python3` trong
+plist (đường dẫn đó có thể khác dưới roothide) mà qua wrapper
+`agency-agents-daemon` tự dò python3 theo tiền tố bootstrap thực tế
+(symlink `/var/jb` → prefix ngẫu nhiên của roothide, PATH, `/usr/bin`).
+Nếu trang `127.0.0.1:4787` không mở sau khi cài: gõ đủ
+`http://127.0.0.1:4787/` (thiếu `:4787` Safari sẽ báo không hiển thị
+URL), khởi động lại máy + jailbreak lại bằng Dopamine (không chỉ
+respring) để launchd nạp daemon, và xem `/tmp/agency-agents.err.log`.

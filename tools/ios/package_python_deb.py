@@ -44,12 +44,36 @@ exit 0
 """
 
 
+
+WRAPPER = """#!/bin/sh
+# Resolve python3 across rootless/roothide bootstrap prefixes, then
+# exec the server. (The .deb patcher rewrites /var/jb in binaries,
+# but a plist ProgramArguments string is plain text — so resolution
+# happens here at runtime instead.)
+export PATH="/var/jb/usr/bin:/var/jb/usr/local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+echo "[agency-agents-daemon] starting" >&2
+JBROOT="/var/jb"
+TARGET=$(readlink /var/jb 2>/dev/null || true)
+case "$TARGET" in /*) JBROOT="$TARGET" ;; esac
+PYBIN=""
+for PY in "$JBROOT/usr/bin/python3" "/var/jb/usr/bin/python3" "/usr/bin/python3" "python3"; do
+    if command -v "$PY" >/dev/null 2>&1; then PYBIN=$(command -v "$PY"); break; fi
+    if [ -x "$PY" ]; then PYBIN="$PY"; break; fi
+done
+if [ -z "$PYBIN" ]; then
+    echo "[agency-agents-daemon] ERROR: python3 not found (PATH=$PATH)" >&2
+    exit 127
+fi
+echo "[agency-agents-daemon] python3: $PYBIN" >&2
+exec "$PYBIN" /var/jb/usr/share/agency-agents/server.py
+"""
+
 def daemon_plist():
     return {
         "Label": DAEMON_LABEL,
         "ProgramArguments": [
-            "/var/jb/usr/bin/python3",
-            "/var/jb/usr/share/agency-agents/server.py",
+            "/bin/sh",
+            "/var/jb/usr/share/agency-agents/agency-agents-daemon",
         ],
         "WorkingDirectory": "/var/jb/usr/share/agency-agents",
         "UserName": "mobile",
@@ -95,6 +119,9 @@ def main():
         (share / "web").mkdir(parents=True)
         shutil.copy2(args.server, share / "server.py")
         (share / "server.py").chmod(0o755)
+        wrapper_file = share / "agency-agents-daemon"
+        wrapper_file.write_text(WRAPPER)
+        wrapper_file.chmod(0o755)
         shutil.copy2(args.web, share / "web" / "index.html")
         shutil.copytree(args.corpus, share / "corpus")
 
