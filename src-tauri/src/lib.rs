@@ -4,11 +4,13 @@
 //! Tauri Builder + invoke_handler registration; every command lives
 //! in `commands::*`.
 
+mod agent;
 mod commands;
 mod corpus;
 mod error;
 mod github;
 mod install;
+mod platform;
 mod registry;
 mod render;
 mod state;
@@ -53,6 +55,7 @@ pub fn updater_pubkey() -> &'static str {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+#[allow(unused_mut)] // `builder` reassigned only on desktop targets
 pub fn run() {
     // WebKitGTK's DMABUF renderer aborts with "Could not create default EGL
     // display: EGL_BAD_PARAMETER" on a lot of Linux GPU/driver stacks (Arch,
@@ -74,39 +77,9 @@ pub fn run() {
         )
         .try_init();
 
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        // Phase 15 — register the updater plugin. The endpoint URL and
-        // public key are configured in `tauri.conf.json`; the plugin
-        // pulls them from the parsed Config at startup. Our IPC
-        // wrappers in `commands::updater` route every check + install
-        // through `state.require_network("update_check")` first so
-        // Offline Mode kills the path even though the plugin itself
-        // would otherwise try the manifest endpoint.
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        // Issue #17 — persist the window's size + position across launches.
-        // The plugin auto-saves geometry when the window is moved/resized and
-        // on exit, then restores it on the next launch. Default StateFlags
-        // cover size + position (plus maximized/fullscreen) — exactly what the
-        // issue asks for. No frontend wiring: registration is the feature.
-        .plugin(tauri_plugin_window_state::Builder::default().build())
-        .menu(build_app_menu)
-        .on_menu_event(handle_menu_event)
-        // Persist window geometry on every resize/move, not just on graceful
-        // exit — so a size change survives even a hard kill (e.g. stopping
-        // `tauri dev` with Ctrl-C, which never runs the exit-save handler).
-        // The state file is tiny; the OS coalesces the writes during a drag.
-        .on_window_event(|window, event| {
-            use tauri::Manager;
-            use tauri_plugin_window_state::{AppHandleExt, StateFlags};
-            if matches!(
-                event,
-                tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Moved(_)
-            ) {
-                let _ = window.app_handle().save_window_state(StateFlags::all());
-            }
-        })
         .setup(|app| {
             state::initialize(app)?;
             // Phase 15 — spawn the auto-check scheduler. The task
@@ -115,6 +88,7 @@ pub fn run() {
             // is honoured on the next wake), and runs the check only
             // when both `update_auto_check` is on AND `paranoid_mode`
             // is off. Backoff on failure: 1h → 6h → 24h.
+            #[cfg(not(target_os = "ios"))]
             commands::updater::spawn_auto_check_scheduler(app.handle().clone());
             #[cfg(target_os = "macos")]
             {
@@ -137,7 +111,36 @@ pub fn run() {
                 }
             }
             Ok(())
-        })
+        });
+
+    // Desktop-only: Phase 15 updater plugin (endpoint + pubkey in
+    // `tauri.conf.json`; IPC wrappers route through
+    // `require_network("update_check")` so Offline Mode kills the path),
+    // Issue #17 window-state (auto-saves geometry on move/resize/exit;
+    // saving on every event survives hard kills), and the native menu.
+    // None of these exist on iOS — updates arrive as reinstalled
+    // .deb/IPA builds and the window is full-screen — and their crates
+    // are not compiled for that target (see Cargo.toml gating).
+    #[cfg(not(target_os = "ios"))]
+    {
+        builder = builder
+            .plugin(tauri_plugin_updater::Builder::new().build())
+            .plugin(tauri_plugin_window_state::Builder::default().build())
+            .menu(build_app_menu)
+            .on_menu_event(handle_menu_event)
+            .on_window_event(|window, event| {
+                use tauri::Manager;
+                use tauri_plugin_window_state::{AppHandleExt, StateFlags};
+                if matches!(
+                    event,
+                    tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Moved(_)
+                ) {
+                    let _ = window.app_handle().save_window_state(StateFlags::all());
+                }
+            });
+    }
+
+    builder
         .invoke_handler(tauri::generate_handler![
             app_version,
             settings_get,
@@ -191,6 +194,16 @@ pub fn run() {
             install::projects_list,
             install::loadout_export,
             install::loadout_import,
+            // On-device agent engine (persona → system prompt, local
+            // tool execution). See `agent/mod.rs`.
+            agent::agent_device_info,
+            agent::agent_set_api_key,
+            agent::agent_has_api_key,
+            agent::agent_sessions_list,
+            agent::agent_session_get,
+            agent::agent_session_create,
+            agent::agent_session_delete,
+            agent::agent_send,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -214,6 +227,7 @@ pub fn run() {
 const MENU_EVENT_ABOUT: &str = "agency-agents/menu/about";
 const MENU_EVENT_SETTINGS: &str = "agency-agents/menu/settings";
 
+#[allow(dead_code)] // unused on iOS (no native menu there)
 fn build_app_menu<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
 ) -> tauri::Result<tauri::menu::Menu<R>> {
@@ -272,6 +286,7 @@ fn build_app_menu<R: tauri::Runtime>(
         .build()
 }
 
+#[allow(dead_code)] // unused on iOS (no native menu there)
 fn handle_menu_event<R: tauri::Runtime>(app: &tauri::AppHandle<R>, event: tauri::menu::MenuEvent) {
     use tauri::Emitter;
     match event.id().as_ref() {

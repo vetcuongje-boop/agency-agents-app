@@ -63,9 +63,11 @@ export type VibrancyMaterial = (typeof VIBRANCY_MATERIALS)[number];
 const DEFAULT_SECTION_VALUES = [
   "dashboard",
   "personas",
+  "agent",
   "tools",
   "teams",
   "projects",
+  "runbooks",
   "activity",
 ] as const;
 

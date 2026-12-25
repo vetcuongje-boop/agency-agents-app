@@ -1,0 +1,133 @@
+name: iOS (Dopamine .deb + IPA)
+
+# Builds the Tauri iOS app on a GitHub macOS runner (no local Mac
+# needed) and packages it as:
+#   - a rootless .deb  -> install on Dopamine / dopamine-roothide via
+#                         Sileo or Filza (no Apple signing involved)
+#   - an unsigned-ad-hoc .ipa -> fallback sideload artifact
+#
+# The .app is ad-hoc re-signed with
+# tools/ios/AgencyAgents.entitlements.plist (platform-application +
+# no-sandbox) after the unsigned build; that signature is what a
+# jailbroken device's launchd/amfid accepts for a /var/jb app.
+# Desktop builds are unaffected: iOS-only crates/plugins are gated
+# with cfg(not(target_os = "ios")) in Cargo.toml / lib.rs.
+
+on:
+  push:
+    branches:
+      - "arena/**"
+    paths:
+      - "src/**"
+      - "src-tauri/**"
+      - "tools/ios/**"
+      - ".github/workflows/ios-build.yml"
+      - "package.json"
+      - "package-lock.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Rust (iOS target)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Initialise Tauri iOS project
+        run: >
+          TAURI_CONFIG='{"app":{"macOSPrivateApi":false}}'
+          node_modules/.bin/tauri ios init --ci
+
+      - name: Strip desktop-only permissions from capabilities (CI copy only)
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          drop = {"updater:default", "window-state:default", "core:window:allow-start-dragging"}
+          for f in sorted(pathlib.Path("src-tauri/capabilities").glob("*.json")):
+              d = json.loads(f.read_text())
+              d["permissions"] = [p for p in d.get("permissions", []) if p not in drop]
+              f.write_text(json.dumps(d, indent=2) + "\n")
+              print(f, "->", d["permissions"])
+          PY
+
+      - name: Build iOS app (unsigned)
+        run: |
+          set -x
+          export TAURI_CONFIG='{"app":{"macOSPrivateApi":false}}'
+          if ! node_modules/.bin/tauri ios build --target aarch64 --no-sign --ci; then
+            echo "::warning::tauri ios build failed; falling back to xcodebuild"
+            node_modules/.bin/tauri ios build --help || true
+            PROJ=$(find src-tauri/gen/apple -maxdepth 1 -name "*.xcodeproj" | head -n 1)
+            echo "project: $PROJ"
+            xcodebuild -project "$PROJ" -list
+            SCHEME=$(xcodebuild -project "$PROJ" -list -json | python3 -c "import json,sys; print(json.load(sys.stdin)['project']['schemes'][0])")
+            echo "scheme: $SCHEME"
+            xcodebuild -project "$PROJ" -scheme "$SCHEME" -sdk iphoneos \
+              -configuration release -derivedDataPath "$PWD/ios-derived" \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          fi
+          APP=$(find src-tauri/gen/apple ios-derived -name "*.app" -type d 2>/dev/null | grep -v ".xcodeproj" | head -n 1 || true)
+          echo "built app: $APP"
+          test -n "$APP"
+          echo "APP_PATH=$APP" >> "$GITHUB_ENV"
+
+      - name: Ad-hoc sign with jailbreak entitlements
+        run: |
+          set -x
+          BIN=$(python3 -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1],"rb"))["CFBundleExecutable"])' "$APP_PATH/Info.plist")
+          echo "executable: $BIN"
+          find "$APP_PATH" -type f -perm -111 ! -name "$BIN" -exec codesign --force --sign - --timestamp=none {} + || true
+          find "$APP_PATH" -name "*.dylib" -exec codesign --force --sign - --timestamp=none {} + || true
+          codesign --force --sign - --timestamp=none \
+            --entitlements tools/ios/AgencyAgents.entitlements.plist \
+            "$APP_PATH/$BIN"
+          codesign --force --sign - --timestamp=none \
+            --entitlements tools/ios/AgencyAgents.entitlements.plist \
+            "$APP_PATH"
+          codesign --verify --deep --strict "$APP_PATH" || true
+          codesign -dvv "$APP_PATH/$BIN" 2>&1 | head -n 20 || true
+
+      - name: Package .deb (Dopamine rootless) and .ipa
+        run: |
+          set -x
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          VERSION="${BASE_VERSION}~ios${{ github.run_number }}"
+          mkdir -p dist-ios/Payload
+          python3 tools/ios/package_deb.py \
+            --app "$APP_PATH" \
+            --output "dist-ios/AgencyAgents_${VERSION}_iphoneos-arm64.deb" \
+            --version "$VERSION"
+          cp -R "$APP_PATH" dist-ios/Payload/
+          (cd dist-ios && zip -qry "AgencyAgents_${VERSION}.ipa" Payload)
+          ls -la dist-ios
+          echo "DEB_PATH=dist-ios/AgencyAgents_${VERSION}_iphoneos-arm64.deb" >> "$GITHUB_ENV"
+          echo "IPA_PATH=dist-ios/AgencyAgents_${VERSION}.ipa" >> "$GITHUB_ENV"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: agency-agents-ios-${{ github.run_number }}
+          path: |
+            dist-ios/*.deb
+            dist-ios/*.ipa
+          if-no-files-found: error

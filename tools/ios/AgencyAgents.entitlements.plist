@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Jailbreak (.deb) build: the app is launched by SpringBoard from
+	     /var/jb/Applications, outside installd/App Store sandboxing.
+	     platform-application grants the mobile-user process the
+	     standing of a system app for process spawning; no-sandbox is
+	     the matching sandbox exemption. Only applied to the
+	     ad-hoc-signed CI artifact (tools/ios/package_deb.py flow),
+	     never to a TestFlight/App Store build. -->
+	<key>platform-application</key>
+	<true/>
+	<key>com.apple.private.security.no-sandbox</key>
+	<true/>
+	<key>get-task-allow</key>
+	<false/>
+</dict>
+</plist>

@@ -10,6 +10,14 @@ license = "MIT"
 name = "agency_agents_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+default = []
+# Phase 2 (iOS on-device inference): vendor llama.cpp (GGUF, Metal
+# backend) for `aarch64-apple-ios`. Reserved, not yet linked — the
+# `agent::LocalLlamaProvider` stub fails loudly until it lands. See
+# docs/IOS_PORT_ASSESSMENT.md (iPhone Xs Max / A12 constraints).
+llama = []
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -17,15 +25,12 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["wry", "compression", "common-controls-v6", "dynamic-acl", "x11", "dbus"] }
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2"
-# Issue #17 — persist window size + position across launches. Registered in
-# `lib.rs`; auto-saves geometry on move/resize and on exit, then restores it
-# on the next launch. No frontend wiring — the plugin hooks window events
-# natively, so registration is the whole feature.
-tauri-plugin-window-state = "2"
+# Issue #17 — window-state plugin: desktop-only, gated below with the
+# updater (meaningless on full-screen mobile).
 # Phase 15 — in-app updater (manifest fetch, sha256 + minisign verify,
 # atomic .app bundle replacement). Plugin endpoint + minisign public
-# key are wired in `tauri.conf.json` and `src/lib.rs` respectively.
-tauri-plugin-updater = "2"
+# key are wired in `tauri.conf.json` and `src-tauri/src/lib.rs`
+# respectively. Desktop-only: dependency gated below (not for iOS).
 # Phase 15 — needed for the `UpdaterBackend` trait abstraction so unit
 # tests can swap in a mock implementation without going through the
 # real plugin (which requires a live `App` + HTTP).
@@ -107,6 +112,14 @@ keyring = { version = "3", features = ["windows-native"] }
 # Pure-Rust zbus + RustCrypto session encryption, so no system libdbus is
 # needed to build. A running Secret Service provider is required at runtime.
 keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
+
+# Desktop-only plugins. Not compiled for iOS: the updater replaces
+# .app bundles and window-state persists desktop geometry — neither
+# exists on iOS. Registration in `lib.rs` is gated to match, and the
+# updater commands fall back to an `Unsupported` stub backend there.
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+tauri-plugin-updater = "2"
+tauri-plugin-window-state = "2"
 
 [dev-dependencies]
 # Reserved for future integration tests that need a sandbox dir

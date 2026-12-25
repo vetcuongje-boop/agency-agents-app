@@ -603,6 +603,7 @@ export interface ProjectInfo {
 export type SidebarSection =
   | "dashboard"
   | "personas"
+  | "agent"
   | "tools"
   | "teams"
   | "projects"

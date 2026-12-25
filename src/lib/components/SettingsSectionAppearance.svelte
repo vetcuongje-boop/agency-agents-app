@@ -18,11 +18,12 @@
 
   /** Sections the user can pick as their default landing page. Mirrors the
       sidebar nav order, plus Dashboard which lives in the brand button. */
-  const SECTIONS: SidebarSection[] = ["dashboard", "personas", "tools", "teams", "projects", "activity"];
+  const SECTIONS: SidebarSection[] = ["dashboard", "personas", "agent", "tools", "teams", "projects", "activity"];
 
   function sectionLabel(value: SidebarSection): string {
     if (value === "dashboard") return i18n.t("nav.dashboard");
     if (value === "personas") return i18n.t("nav.agents");
+    if (value === "agent") return i18n.t("nav.agent");
     if (value === "tools") return i18n.t("nav.tools");
     if (value === "teams") return i18n.t("nav.teams");
     if (value === "projects") return i18n.t("nav.projects");

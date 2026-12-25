@@ -154,12 +154,12 @@ pub fn current_app_version() -> &'static str {
 /// `Update` value or `None`. We translate any failure into our typed
 /// `AppError` family so the IPC contract stays uniform across the
 /// surface.
-#[cfg(not(test))]
+#[cfg(all(not(test), not(target_os = "ios")))]
 pub struct PluginBackend<R: tauri::Runtime> {
     app: tauri::AppHandle<R>,
 }
 
-#[cfg(not(test))]
+#[cfg(all(not(test), not(target_os = "ios")))]
 impl<R: tauri::Runtime> PluginBackend<R> {
     pub fn new(app: tauri::AppHandle<R>) -> Self {
         Self { app }
@@ -177,7 +177,7 @@ impl<R: tauri::Runtime> PluginBackend<R> {
     }
 }
 
-#[cfg(not(test))]
+#[cfg(all(not(test), not(target_os = "ios")))]
 #[async_trait::async_trait]
 impl<R: tauri::Runtime> UpdaterBackend for PluginBackend<R> {
     async fn check(&self) -> Result<Option<CachedUpdate>, AppError> {
@@ -239,12 +239,49 @@ impl<R: tauri::Runtime> UpdaterBackend for PluginBackend<R> {
     }
 }
 
+/// iOS stub backend: the updater plugin is desktop-only (it replaces
+/// `.app` bundles). On iOS the same IPC commands exist so the frontend
+/// compiles unchanged, but every operation fails with a clear message
+/// — updates arrive by reinstalling a newer .deb/IPA (Dopamine/Sileo
+/// or sideload), never in-place via this path.
+#[cfg(all(not(test), target_os = "ios"))]
+pub struct PluginBackend<R: tauri::Runtime> {
+    _phantom: std::marker::PhantomData<R>,
+}
+
+#[cfg(all(not(test), target_os = "ios"))]
+impl<R: tauri::Runtime> PluginBackend<R> {
+    pub fn new(_app: tauri::AppHandle<R>) -> Self {
+        Self {
+            _phantom: std::marker::PhantomData,
+        }
+    }
+}
+
+#[cfg(all(not(test), target_os = "ios"))]
+#[async_trait::async_trait]
+impl<R: tauri::Runtime> UpdaterBackend for PluginBackend<R> {
+    async fn check(&self) -> Result<Option<CachedUpdate>, AppError> {
+        Err(AppError::InvalidArgument {
+            message: "in-app updates are not available on iOS; install a newer .deb/IPA build"
+                .to_string(),
+        })
+    }
+
+    async fn download_and_install(&self, _version: &str) -> Result<(), AppError> {
+        Err(AppError::InvalidArgument {
+            message: "in-app updates are not available on iOS; install a newer .deb/IPA build"
+                .to_string(),
+        })
+    }
+}
+
 /// Map a plugin `Error` onto our typed `AppError` family. The plugin's
 /// own error type carries enough context to discriminate hash mismatch
 /// from signature failure, but its `Display` string is the most reliable
 /// classifier across versions (the variants change between minor
 /// releases).
-#[cfg(not(test))]
+#[cfg(all(not(test), not(target_os = "ios")))]
 fn translate_plugin_error(e: tauri_plugin_updater::Error, context: &str) -> AppError {
     let msg = e.to_string();
     let lower = msg.to_lowercase();

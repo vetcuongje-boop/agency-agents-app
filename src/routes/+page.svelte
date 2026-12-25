@@ -7,6 +7,7 @@
   import Teams from "$lib/components/Teams.svelte";
   import Projects from "$lib/components/Projects.svelte";
   import AgentsWorkspace from "$lib/components/AgentsWorkspace.svelte";
+  import AgentChat from "$lib/components/AgentChat.svelte";
   import ToolsView from "$lib/components/ToolsView.svelte";
   import ActivityHistory from "$lib/components/ActivityHistory.svelte";
   import Runbooks from "$lib/components/Runbooks.svelte";
@@ -92,7 +93,7 @@
     if (meta && e.key === "]") { e.preventDefault(); ui.forward(); return; }
 
     // Cmd+0..6: agency section nav. Matches the sidebar.
-    if (meta && ["0","1","2","3","4","5","6"].includes(e.key)) {
+    if (meta && ["0","1","2","3","4","5","6","7"].includes(e.key)) {
       e.preventDefault();
       const map: Record<string, SidebarSection> = {
         "0": "dashboard",
@@ -102,6 +103,7 @@
         "4": "projects",
         "5": "runbooks",
         "6": "activity",
+        "7": "agent",
       };
       ui.setSection(map[e.key]);
       return;
@@ -231,6 +233,8 @@
             <Projects />
           {:else if ui.section === "personas"}
             <AgentsWorkspace />
+          {:else if ui.section === "agent"}
+            <AgentChat />
           {:else if ui.section === "runbooks"}
             <Runbooks />
           {:else if ui.section === "activity"}
