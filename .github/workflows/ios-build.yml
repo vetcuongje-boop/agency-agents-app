@@ -35,11 +35,12 @@ concurrency:
 
 jobs:
   build-ios:
-    # Intel image: separate (usually less congested) runner pool from
-    # the arm64 macOS images, whose free-tier queue was repeatedly
-    # cancelled unacquired. Host arch does not matter — Rust
-    # cross-compiles to aarch64-apple-ios either way.
-    runs-on: macos-15-intel
+    # Runner pool rotation (2026-12-25): macos-latest (arm64/15) and
+    # macos-15-intel were both cancelled unacquired due to hosted
+    # macOS capacity. macos-26 is a separate, newer arm64 pool.
+    # Host arch does not matter — Rust cross-compiles to
+    # aarch64-apple-ios either way.
+    runs-on: macos-26
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
