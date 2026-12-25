@@ -41,7 +41,7 @@ jobs:
     # macOS stays starved, codemagic.yaml is the drop-in alternative
     # machine. Host arch does not matter — Rust cross-compiles to
     # aarch64-apple-ios either way.
-    runs-on: macos-14
+    runs-on: macos-15-large
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
